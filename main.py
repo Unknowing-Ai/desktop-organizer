@@ -162,14 +162,15 @@ class App(ctk.CTk):
     # ── Actions ──────────────────────────────────────────────────────────────
 
     def _start_ai_analysis(self):
-        self._status_label.configure(text="扫描中...", text_color="white")
+        if hasattr(self, "_status_label"):
+            self._status_label.configure(text="扫描中...", text_color="white")
         threading.Thread(target=self._run_ai_analysis, daemon=True).start()
 
     def _run_ai_analysis(self):
         try:
             desktop = Path(self._desktop_var.get())
             scan = scan_desktop(desktop, self._config["system_whitelist"])
-            self._status_label.configure(text="调用 AI 分析中...")
+            self.after(0, lambda: self._status_label.configure(text="调用 AI 分析中...", text_color="white"))
             result = classify_files(
                 shortcuts=scan["shortcuts"],
                 files=scan["files"],
@@ -177,10 +178,15 @@ class App(ctk.CTk):
                 app_categories=self._config["app_categories"],
             )
             self.after(0, lambda: self._build_preview_view(result))
-        except RuntimeError as e:
-            self.after(0, lambda: self._status_label.configure(
-                text=f"AI 失败：{e}，请手动编辑 config.yaml", text_color="red"
-            ))
+        except Exception as e:
+            err = str(e)
+            def _show_error():
+                if hasattr(self, "_status_label"):
+                    self._status_label.configure(
+                        text=f"失败：{err}，请检查路径或手动编辑 config.yaml",
+                        text_color="red"
+                    )
+            self.after(0, _show_error)
 
     def _confirm_and_save(self):
         if self._ai_result is None:
