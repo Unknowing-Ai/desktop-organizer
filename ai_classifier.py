@@ -61,6 +61,19 @@ App 分类规则（关键词→分类文件夹）：
             max_tokens=2048,
             messages=[{"role": "user", "content": prompt}],
         )
-        return json.loads(message.content[0].text)
     except Exception as e:
         raise RuntimeError(f"AI 分类失败: {e}") from e
+
+    if not message.content or not hasattr(message.content[0], "text"):
+        raise RuntimeError("AI 分类失败: 模型响应不包含文本内容")
+
+    try:
+        result = json.loads(message.content[0].text)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"AI 分类失败: 模型返回无效 JSON — {e}") from e
+
+    required_keys = {"app_categories", "project_files"}
+    if not isinstance(result, dict) or not required_keys.issubset(result.keys()):
+        raise RuntimeError(f"AI 分类失败: 响应缺少必需字段 {required_keys}")
+
+    return result

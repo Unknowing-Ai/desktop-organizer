@@ -64,3 +64,24 @@ def test_classify_api_failure_raises():
                 app_categories={},
                 api_key="test",
             )
+
+
+def test_classify_malformed_json_raises():
+    def _make_bad_client():
+        mock_content = MagicMock()
+        mock_content.text = "this is not json {{{broken"
+        mock_message = MagicMock()
+        mock_message.content = [mock_content]
+        mock_client = MagicMock()
+        mock_client.messages.create.return_value = mock_message
+        return mock_client
+
+    with patch("ai_classifier.anthropic.Anthropic", return_value=_make_bad_client()):
+        with pytest.raises(RuntimeError, match="AI 分类失败"):
+            classify_files(
+                shortcuts=[],
+                files=[Path("test.xlsx")],
+                project_keywords={},
+                app_categories={},
+                api_key="test",
+            )
