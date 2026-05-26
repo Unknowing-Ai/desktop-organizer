@@ -21,13 +21,15 @@ MOCK_RESPONSE = {
 }
 
 
-def _make_mock_client(response_dict: dict):
-    mock_content = MagicMock()
-    mock_content.text = json.dumps(response_dict, ensure_ascii=False)
+def _make_mock_client(response_text: str):
     mock_message = MagicMock()
-    mock_message.content = [mock_content]
+    mock_message.content = response_text
+    mock_choice = MagicMock()
+    mock_choice.message = mock_message
+    mock_response = MagicMock()
+    mock_response.choices = [mock_choice]
     mock_client = MagicMock()
-    mock_client.messages.create.return_value = mock_message
+    mock_client.chat.completions.create.return_value = mock_response
     return mock_client
 
 
@@ -35,7 +37,7 @@ def test_classify_returns_correct_structure(tmp_path):
     shortcuts = [Path("炉石传说.lnk"), Path("Cursor.lnk")]
     files = [Path("GCC六国源数据.xlsx"), Path("微信图片_xxx.jpg"), Path("新建文本文件.txt")]
 
-    with patch("ai_classifier.anthropic.Anthropic", return_value=_make_mock_client(MOCK_RESPONSE)):
+    with patch("ai_classifier.OpenAI", return_value=_make_mock_client(json.dumps(MOCK_RESPONSE, ensure_ascii=False))):
         result = classify_files(
             shortcuts=shortcuts,
             files=files,
@@ -51,9 +53,9 @@ def test_classify_returns_correct_structure(tmp_path):
 
 
 def test_classify_api_failure_raises():
-    with patch("ai_classifier.anthropic.Anthropic") as mock_cls:
+    with patch("ai_classifier.OpenAI") as mock_cls:
         mock_client = MagicMock()
-        mock_client.messages.create.side_effect = Exception("API error")
+        mock_client.chat.completions.create.side_effect = Exception("API error")
         mock_cls.return_value = mock_client
 
         with pytest.raises(RuntimeError, match="AI 分类失败"):
@@ -67,16 +69,7 @@ def test_classify_api_failure_raises():
 
 
 def test_classify_malformed_json_raises():
-    def _make_bad_client():
-        mock_content = MagicMock()
-        mock_content.text = "this is not json {{{broken"
-        mock_message = MagicMock()
-        mock_message.content = [mock_content]
-        mock_client = MagicMock()
-        mock_client.messages.create.return_value = mock_message
-        return mock_client
-
-    with patch("ai_classifier.anthropic.Anthropic", return_value=_make_bad_client()):
+    with patch("ai_classifier.OpenAI", return_value=_make_mock_client("this is not json {{{broken")):
         with pytest.raises(RuntimeError, match="AI 分类失败"):
             classify_files(
                 shortcuts=[],

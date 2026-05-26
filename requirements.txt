@@ -1,5 +1,5 @@
 customtkinter>=5.2.0
-anthropic>=0.25.0
+openai>=1.30.0
 pyyaml>=6.0
 python-dotenv>=1.0.0
 pytest>=8.0.0

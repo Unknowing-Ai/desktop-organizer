@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 from typing import TypedDict
 
-import anthropic
+from openai import OpenAI
 
 
 class ClassifyResult(TypedDict):
@@ -18,7 +18,10 @@ def classify_files(
     app_categories: dict[str, list[str]],
     api_key: str | None = None,
 ) -> ClassifyResult:
-    client = anthropic.Anthropic(api_key=api_key or os.environ.get("ANTHROPIC_API_KEY"))
+    client = OpenAI(
+        api_key=api_key or os.environ.get("DEEPSEEK_API_KEY"),
+        base_url="https://api.deepseek.com",
+    )
 
     shortcut_names = [p.name for p in shortcuts]
     file_names = [p.name for p in files]
@@ -56,19 +59,19 @@ App 分类规则（关键词→分类文件夹）：
 }}"""
 
     try:
-        message = client.messages.create(
-            model="claude-sonnet-4-6",
+        response = client.chat.completions.create(
+            model="deepseek-chat",
             max_tokens=2048,
             messages=[{"role": "user", "content": prompt}],
         )
     except Exception as e:
         raise RuntimeError(f"AI 分类失败: {e}") from e
 
-    if not message.content or not hasattr(message.content[0], "text"):
+    if not response.choices or not response.choices[0].message.content:
         raise RuntimeError("AI 分类失败: 模型响应不包含文本内容")
 
     try:
-        result = json.loads(message.content[0].text)
+        result = json.loads(response.choices[0].message.content)
     except json.JSONDecodeError as e:
         raise RuntimeError(f"AI 分类失败: 模型返回无效 JSON — {e}") from e
 
